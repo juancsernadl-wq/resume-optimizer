@@ -1,0 +1,24 @@
+# Secrets
+key.env
+*.env
+.env
+
+# Database
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Output files
+output/
+
+# macOS
+.DS_Store
+
+# Input files (may contain personal data)
+input/

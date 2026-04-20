@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Optimizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #e5e5e5;
+      min-height: 100vh;
+      padding: 48px 20px 80px;
+    }
+
+    .page { max-width: 760px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header { margin-bottom: 40px; }
+    .header h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.5px; font-family: ui-monospace, "SF Mono", monospace; }
+    .header p  { color: #6b7280; margin-top: 6px; font-size: 1rem; }
+
+    /* ── Card ── */
+    .card {
+      background: #111111;
+      border: 1px solid #1e1e1e;
+      border-radius: 18px;
+      padding: 32px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.4);
+      margin-bottom: 24px;
+    }
+    .card-title {
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: #6b7280;
+      margin-bottom: 16px;
+      font-family: ui-monospace, "SF Mono", monospace;
+    }
+
+    /* ── Drop zone ── */
+    #drop-zone {
+      border: 2px dashed #2a2a2a;
+      border-radius: 12px;
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      position: relative;
+    }
+    #drop-zone.drag-over  { border-color: #a3e635; background: #0f1a00; }
+    #drop-zone.has-file   { border-color: #a3e635; border-style: solid; background: #0f1a00; }
+    #drop-zone input[type="file"] { display: none; }
+
+    .drop-icon { font-size: 2rem; margin-bottom: 10px; }
+    .drop-text { color: #6b7280; font-size: .9rem; }
+    .drop-text strong { color: #a3e635; }
+    #file-name {
+      margin-top: 10px;
+      font-size: .85rem;
+      font-weight: 500;
+      color: #a3e635;
+      display: none;
+    }
+    #drop-zone.has-file #file-name { display: block; }
+    #drop-zone.has-file .drop-text { display: none; }
+    #drop-zone.has-file .drop-icon { display: none; }
+
+    /* ── Textarea ── */
+    .field-label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: #e5e5e5;
+    }
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      background: #0d0d0d;
+      border: 1.5px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 14px;
+      font-family: inherit;
+      font-size: .9rem;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+      transition: border-color .15s;
+      color: #e5e5e5;
+    }
+    textarea:focus { border-color: #a3e635; }
+    textarea::placeholder { color: #6b7280; }
+
+    /* ── Button ── */
+    #analyze-btn {
+      display: block;
+      width: 100%;
+      margin-top: 20px;
+      padding: 15px;
+      background: #a3e635;
+      color: #0a0a0a;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background .15s, opacity .15s;
+      letter-spacing: .01em;
+    }
+    #analyze-btn:hover:not(:disabled) { background: #bef264; }
+    #analyze-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Error banner ── */
+    #error-box {
+      display: none;
+      background: #1a0000;
+      border: 1px solid #5c0000;
+      color: #ff6b6b;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: .9rem;
+      margin-bottom: 20px;
+    }
+
+    /* ── Spinner ── */
+    #spinner {
+      display: none;
+      text-align: center;
+      padding: 56px 0;
+    }
+    .ring {
+      width: 52px; height: 52px;
+      border: 4px solid #1e1e1e;
+      border-top-color: #a3e635;
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #spinner p { color: #6b7280; font-size: .9rem; }
+
+    /* ── Results ── */
+    #results { display: none; }
+
+    /* Score */
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .score-badge {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .score-num {
+      font-size: 3.5rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -2px;
+      font-family: ui-monospace, "SF Mono", monospace;
+    }
+    .score-denom {
+      font-size: 1.25rem;
+      font-weight: 500;
+      color: #6b7280;
+    }
+    .score-explanation {
+      color: #e5e5e5;
+      font-size: .95rem;
+      line-height: 1.5;
+    }
+
+    /* Score track */
+    .score-track {
+      height: 6px;
+      background: #1e1e1e;
+      border-radius: 3px;
+      margin-top: 16px;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width .6s ease;
+    }
+
+    /* Keywords */
+    .keyword-list { display: flex; flex-direction: column; gap: 12px; }
+    .keyword-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .kw-pill {
+      background: #1a2a00;
+      color: #a3e635;
+      font-size: .78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+      font-family: ui-monospace, "SF Mono", monospace;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .kw-reason { font-size: .88rem; color: #6b7280; line-height: 1.45; }
+
+    /* Edits */
+    .edit-block { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #1e1e1e; }
+    .edit-block:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .edit-label {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    .edit-before .edit-label { color: #6b7280; }
+    .edit-after  .edit-label { color: #a3e635; }
+    .edit-text {
+      font-size: .88rem;
+      line-height: 1.55;
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
+    .edit-before .edit-text { background: #1a1a1a; color: #6b7280; }
+    .edit-after  .edit-text { background: #0f1a00; color: #e5e5e5; }
+    .edit-arrow {
+      text-align: center;
+      color: #6b7280;
+      font-size: .8rem;
+      margin: 6px 0;
+      user-select: none;
+    }
+    .edit-num {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: #6b7280;
+      margin-bottom: 10px;
+    }
+
+    /* Auth warning banner */
+    .auth-banner {
+      display: none;
+      margin-top: 16px;
+      background: #1a0000;
+      border: 1px solid #5c0000;
+      border-left: 4px solid #dc2626;
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+    }
+    .auth-banner-inner { display: flex; gap: 12px; align-items: flex-start; }
+    .auth-banner-icon  { font-size: 1.3rem; flex-shrink: 0; margin-top: 2px; }
+    .auth-banner-body  { flex: 1; }
+    .auth-banner-title {
+      font-weight: 700;
+      color: #ff6b6b;
+      margin-bottom: 4px;
+      font-size: .95rem;
+    }
+    .auth-banner-msg   { color: #ff9999; font-size: .88rem; line-height: 1.5; }
+    .auth-banner-phrase {
+      margin-top: 6px;
+      font-size: .78rem;
+      color: #ff6b6b;
+      font-style: italic;
+    }
+    .auth-dismiss {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1.1rem;
+      color: #ff6b6b;
+      line-height: 1;
+      flex-shrink: 0;
+      padding: 2px 4px;
+      border-radius: 4px;
+      opacity: .7;
+      transition: opacity .15s;
+    }
+    .auth-dismiss:hover { opacity: 1; }
+
+    /* ATS donut */
+    .ats-donut-wrap { text-align: center; margin-bottom: 24px; }
+    .ats-explanation {
+      margin-top: 12px;
+      font-size: .85rem;
+      color: #6b7280;
+      line-height: 1.45;
+    }
+    .ats-checklist { display: flex; flex-direction: column; }
+    .ats-item {
+      font-size: .88rem;
+      line-height: 1.5;
+      padding: 8px 0;
+      border-bottom: 1px solid #1e1e1e;
+      color: #e5e5e5;
+    }
+    .ats-item:last-child { border-bottom: none; }
+
+    /* Quick Win */
+    .quick-win-box {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: #111f00;
+      border: 1px solid #3d5400;
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .quick-win-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 1px; }
+    .quick-win-text { font-size: .92rem; line-height: 1.55; color: #e5e5e5; }
+
+    /* Section spacing */
+    .card + .card { margin-top: 0; }
+
+    #results       { margin-top: 24px; }
+    #batch-results { margin-top: 24px; }
+
+    /* ── Mode toggle ── */
+    .mode-toggle {
+      display: flex;
+      gap: 4px;
+      background: #1a1a1a;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+    .toggle-btn {
+      flex: 1;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 7px;
+      font-size: .88rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: transparent;
+      color: #6b7280;
+      transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .toggle-btn.active {
+      background: #1e1e1e;
+      color: #a3e635;
+      box-shadow: 0 1px 4px rgba(0,0,0,.4);
+    }
+
+    /* ── Batch input ── */
+    #batch-mode    { display: none; }
+    #batch-results { display: none; }
+    .jd-row {
+      background: #111111;
+      border: 1px solid #1e1e1e;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.4);
+    }
+    .jd-row-header {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .jd-title-input {
+      flex: 1;
+      background: #0d0d0d;
+      border: 1.5px solid #2a2a2a;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: .9rem;
+      font-family: inherit;
+      outline: none;
+      color: #e5e5e5;
+      transition: border-color .15s;
+    }
+    .jd-title-input:focus { border-color: #a3e635; }
+    .jd-desc-input { min-height: 120px; }
+    .jd-remove-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: .9rem;
+      color: #6b7280;
+      padding: 6px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      transition: color .15s, background .15s;
+    }
+    .jd-remove-btn:hover { color: #ff3b30; background: #1a0000; }
+    .add-jd-btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      background: #111111;
+      border: 1.5px dashed #2a2a2a;
+      border-radius: 12px;
+      color: #a3e635;
+      font-size: .9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      margin-bottom: 16px;
+    }
+    .add-jd-btn:hover:not(:disabled) { border-color: #a3e635; background: #0f1a00; }
+    .add-jd-btn:disabled { color: #6b7280; border-color: #1e1e1e; cursor: not-allowed; }
+    .analyze-batch-btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      background: #a3e635;
+      color: #0a0a0a;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      letter-spacing: .01em;
+      transition: background .15s, opacity .15s;
+    }
+    .analyze-batch-btn:hover:not(:disabled) { background: #bef264; }
+    .analyze-batch-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Batch progress ── */
+    #batch-progress { display: none; padding: 28px 0; text-align: center; }
+    #progress-text  { font-size: .9rem; color: #6b7280; margin-bottom: 14px; }
+    .progress-track {
+      height: 6px;
+      background: #1e1e1e;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #a3e635;
+      border-radius: 3px;
+      width: 0;
+      transition: width .3s ease;
+    }
+
+    /* ── Batch results table ── */
+    #batch-table-wrap { display: none; overflow: hidden; }
+    .table-scroll    { overflow-x: auto; margin: 0 -32px; padding: 0 32px; }
+    .batch-table     { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .batch-table th  {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: .7rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: #6b7280;
+      border-bottom: 1px solid #1e1e1e;
+      white-space: nowrap;
+    }
+    .batch-table th.sortable { cursor: pointer; user-select: none; }
+    .batch-table th.sortable:hover { color: #a3e635; }
+    .batch-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid #1e1e1e;
+      vertical-align: middle;
+    }
+    .batch-table tr:last-child td { border-bottom: none; }
+    .batch-row { transition: background .1s; }
+    .batch-row:hover td { background: #161616; }
+    .batch-row-green td:first-child { border-left: 3px solid #a3e635; padding-left: 13px; }
+    .batch-row-amber td:first-child { border-left: 3px solid #f59e0b; padding-left: 13px; }
+    .batch-row-red   td:first-child { border-left: 3px solid #ef4444; padding-left: 13px; }
+    .batch-title { font-weight: 500; color: #e5e5e5; }
+    .score-sm    { font-weight: 700; font-size: .92rem; }
+    .view-btn {
+      background: #1e1e1e;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      color: #a3e635;
+      font-size: .82rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+    .view-btn:hover  { background: #2a2a2a; }
+    .view-btn.active { background: #a3e635; color: #0a0a0a; }
+    .batch-error     { color: #ef4444; font-size: .85rem; }
+
+    /* ── Expanded analysis ── */
+    #batch-expanded { display: none; }
+    .batch-expanded-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px 16px;
+    }
+    .batch-expanded-label {
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: #6b7280;
+    }
+    .close-expanded-btn {
+      background: none;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: .82rem;
+      color: #6b7280;
+      cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .close-expanded-btn:hover { color: #e5e5e5; border-color: #6b7280; }
+
+    /* ── History ── */
+    #history-mode { display: none; }
+    .history-entry {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid #1e1e1e;
+    }
+    .history-entry:last-child { border-bottom: none; }
+    .history-info  { flex: 1; min-width: 0; }
+    .history-date  { font-size: .75rem; color: #6b7280; margin-bottom: 3px; }
+    .history-title {
+      font-size: .88rem;
+      color: #e5e5e5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-file {
+      font-size: .75rem;
+      color: #6b7280;
+      margin-top: 2px;
+      font-family: ui-monospace, "SF Mono", monospace;
+    }
+    .history-badges {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .history-score {
+      font-size: .82rem;
+      font-weight: 700;
+      font-family: ui-monospace, "SF Mono", monospace;
+      white-space: nowrap;
+    }
+    .history-delete-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: .9rem;
+      color: #6b7280;
+      padding: 5px 7px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      transition: color .15s, background .15s;
+      line-height: 1;
+    }
+    .history-delete-btn:hover { color: #ef4444; background: #1a0000; }
+
+    @media (max-width: 500px) {
+      body { padding: 28px 14px 60px; }
+      .header h1 { font-size: 1.5rem; }
+      .card { padding: 22px; }
+      .score-num { font-size: 2.8rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Resume Optimizer</h1>
+    <p>Upload your resume and paste a job description — Claude will score the match and give you surgical edits.</p>
+  </div>
+
+  <!-- Error -->
+  <div id="error-box"></div>
+
+  <!-- Upload form -->
+  <div class="card">
+    <div class="card-title">Upload Resume</div>
+    <div id="drop-zone">
+      <input type="file" id="resume-input" accept="application/pdf" />
+      <div class="drop-icon">📄</div>
+      <div class="drop-text">
+        Drop your PDF here or <strong>click to browse</strong>
+      </div>
+      <div id="file-name"></div>
+    </div>
+  </div>
+
+  <!-- Mode Toggle -->
+  <div class="mode-toggle">
+    <button class="toggle-btn active" id="btn-single">Single JD</button>
+    <button class="toggle-btn"        id="btn-batch">Batch Mode</button>
+    <button class="toggle-btn"        id="btn-history">History</button>
+  </div>
+
+  <!-- ── Single mode ── -->
+  <div id="single-mode">
+
+  <div class="card">
+    <label class="card-title field-label" for="jd-input">Job Description</label>
+    <textarea
+      id="jd-input"
+      placeholder="Paste the full job description here — the more detail, the better the analysis…"
+    ></textarea>
+  </div>
+
+  <button id="analyze-btn">Analyze with Claude</button>
+
+  </div><!-- /single-mode -->
+
+  <!-- ── Batch mode ── -->
+  <div id="batch-mode">
+    <div id="jd-rows"></div>
+    <button class="add-jd-btn" id="add-jd-btn">+ Add Job Description</button>
+    <button class="analyze-batch-btn" id="analyze-batch-btn">Analyze All with Claude</button>
+  </div><!-- /batch-mode -->
+
+  <!-- ── History mode ── -->
+  <div id="history-mode">
+    <div class="card">
+      <div class="card-title">Match Score Trend</div>
+      <div id="history-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Past Analyses</div>
+      <div id="history-list"></div>
+    </div>
+  </div><!-- /history-mode -->
+
+  <!-- Spinner -->
+  <div id="spinner">
+    <div class="ring"></div>
+    <p>Claude is reading your resume…</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+
+    <!-- Work Authorization Warning -->
+    <div class="auth-banner" id="auth-banner">
+      <div class="auth-banner-inner">
+        <span class="auth-banner-icon">🚫</span>
+        <div class="auth-banner-body">
+          <div class="auth-banner-title">Work Authorization Alert</div>
+          <div class="auth-banner-msg">
+            This role requires U.S. citizenship or security clearance.
+            As an F-1 OPT holder, you may not be eligible.
+          </div>
+          <div class="auth-banner-phrase" id="auth-phrase"></div>
+        </div>
+        <button class="auth-dismiss" id="auth-dismiss" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
+    <!-- Match Score -->
+    <div class="card" id="section-score">
+      <div class="card-title">Match Score</div>
+      <div class="score-row">
+        <div class="score-badge">
+          <span class="score-num" id="score-num">—</span>
+          <span class="score-denom">/10</span>
+        </div>
+        <p class="score-explanation" id="score-explanation"></p>
+      </div>
+      <div class="score-track">
+        <div class="score-fill" id="score-fill"></div>
+      </div>
+    </div>
+
+    <!-- ATS Compatibility -->
+    <div class="card" id="section-ats">
+      <div class="card-title">ATS Compatibility</div>
+      <div class="ats-donut-wrap">
+        <div id="ats-donut"></div>
+        <div class="ats-explanation" id="ats-explanation"></div>
+      </div>
+      <div class="ats-checklist" id="ats-checklist"></div>
+    </div>
+
+    <!-- Missing Keywords -->
+    <div class="card" id="section-keywords">
+      <div class="card-title">Top 5 Missing Keywords</div>
+      <div class="keyword-list" id="keyword-list"></div>
+    </div>
+
+    <!-- Bullet Edits -->
+    <div class="card" id="section-edits">
+      <div class="card-title">5 Surgical Bullet Edits</div>
+      <div id="edit-list"></div>
+    </div>
+
+    <!-- Quick Win -->
+    <div class="card" id="section-quickwin">
+      <div class="card-title">Quick Win</div>
+      <div class="quick-win-box">
+        <span class="quick-win-icon">💡</span>
+        <p class="quick-win-text" id="quick-win-text"></p>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+  <!-- ── Batch results ── -->
+  <div id="batch-results">
+
+    <!-- Progress bar -->
+    <div id="batch-progress">
+      <p id="progress-text"></p>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Summary table -->
+    <div class="card" id="batch-table-wrap">
+      <div class="card-title">Results — click View to expand a full analysis</div>
+      <div class="table-scroll">
+        <table class="batch-table">
+          <thead>
+            <tr>
+              <th>Job Title</th>
+              <th class="sortable" id="th-match">Match ↕</th>
+              <th class="sortable" id="th-ats">ATS ↕</th>
+              <th>Auth</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="batch-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Expanded full analysis -->
+    <div id="batch-expanded">
+      <div class="batch-expanded-header">
+        <span class="batch-expanded-label" id="batch-expanded-title"></span>
+        <button class="close-expanded-btn" id="close-expanded">✕ Close</button>
+      </div>
+      <div id="batch-expanded-cards"></div>
+    </div>
+
+  </div><!-- /batch-results -->
+
+</div><!-- /page -->
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let selectedFile = null;
+
+  // ── Element refs ───────────────────────────────────────────────────────────
+  const dropZone     = document.getElementById('drop-zone');
+  const fileInput    = document.getElementById('resume-input');
+  const fileName     = document.getElementById('file-name');
+  const jdInput      = document.getElementById('jd-input');
+  const analyzeBtn   = document.getElementById('analyze-btn');
+  const errorBox     = document.getElementById('error-box');
+  const spinner      = document.getElementById('spinner');
+  const results      = document.getElementById('results');
+
+  // ── Drag & drop ────────────────────────────────────────────────────────────
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+
+  ['dragleave', 'dragend'].forEach(evt =>
+    dropZone.addEventListener(evt, () => dropZone.classList.remove('drag-over'))
+  );
+
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      showError('Only PDF files are supported.');
+      return;
+    }
+    setFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    fileName.textContent = '📄 ' + file.name;
+    dropZone.classList.add('has-file');
+    clearError();
+  }
+
+  // ── Submit ─────────────────────────────────────────────────────────────────
+  analyzeBtn.addEventListener('click', async () => {
+    clearError();
+
+    if (!selectedFile) { showError('Please upload a resume PDF.'); return; }
+    const jd = jdInput.value.trim();
+    if (!jd)           { showError('Please paste the job description.'); return; }
+
+    setLoading(true);
+
+    try {
+      const body = new FormData();
+      body.append('resume', selectedFile, selectedFile.name);
+      body.append('job_description', jd);
+
+      const res  = await fetch('/analyze', { method: 'POST', body });
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        showError(data.error || 'Something went wrong. Please try again.');
+        return;
+      }
+
+      renderResults(data.analysis, data.auth_warning || null);
+
+    } catch (err) {
+      showError('Network error — is the server running?');
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  // ── Loading state ──────────────────────────────────────────────────────────
+  function setLoading(on) {
+    analyzeBtn.disabled = on;
+    analyzeBtn.textContent = on ? 'Analyzing…' : 'Analyze with Claude';
+    spinner.style.display  = on ? 'block' : 'none';
+    if (on) results.style.display = 'none';
+  }
+
+  // ── Error helpers ──────────────────────────────────────────────────────────
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+    errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.style.display = 'none';
+  }
+
+  // ── Markdown parsing ───────────────────────────────────────────────────────
+  function parseSections(markdown) {
+    const sections = {};
+    let title = null;
+    let lines = [];
+
+    for (const raw of markdown.split('\n')) {
+      const line = raw.trimEnd();
+      if (line.startsWith('## ')) {
+        if (title) sections[title] = lines.join('\n').trim();
+        title = line.slice(3).trim();
+        lines = [];
+      } else if (line === '---') {
+        if (title) { sections[title] = lines.join('\n').trim(); title = null; lines = []; }
+      } else {
+        if (title) lines.push(line);
+      }
+    }
+    if (title) sections[title] = lines.join('\n').trim();
+    return sections;
+  }
+
+  function parseScore(content) {
+    const m = content.match(/(\d+)\s*\/\s*10/);
+    const score = m ? parseInt(m[1]) : 0;
+    const explanation = content.replace(/^\d+\s*\/\s*10\s*[—–-]\s*/, '').trim();
+    return { score, explanation };
+  }
+
+  function parseKeywords(content) {
+    return content.split('\n')
+      .map(l => l.match(/^\d+\.\s+`([^`]+)`\s*[—–-]\s*(.+)$/))
+      .filter(Boolean)
+      .map(m => ({ keyword: m[1], reason: m[2].trim() }));
+  }
+
+  function parseATS(content) {
+    const lines = content.split('\n').filter(l => l.trim());
+    const firstLine = lines[0] || '';
+    const m = firstLine.match(/(\d+)\s*\/\s*10/);
+    const score = m ? parseInt(m[1]) : 0;
+    const explanation = firstLine.replace(/^\d+\s*\/\s*10\s*[—–-]\s*/, '').trim();
+    const checklist = lines.slice(1).filter(l => /[✅❌]/.test(l))
+      .map(l => l.replace(/^[-*]\s*/, '').trim());
+    return { score, explanation, checklist };
+  }
+
+  function renderATSDonut(score, color) {
+    const r = 54, circ = +(2 * Math.PI * r).toFixed(2);
+    const target = +(circ * (1 - score / 10)).toFixed(2);
+    document.getElementById('ats-donut').innerHTML = `
+      <svg width="140" height="140" viewBox="0 0 140 140" aria-label="ATS score ${score} out of 10">
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#1e1e1e" stroke-width="12"/>
+        <circle id="ats-arc" cx="70" cy="70" r="${r}" fill="none"
+                stroke="${color}" stroke-width="12" stroke-linecap="round"
+                stroke-dasharray="${circ}" stroke-dashoffset="${circ}"
+                transform="rotate(-90 70 70)"
+                style="transition:stroke-dashoffset .8s ease"/>
+        <text x="70" y="63" text-anchor="middle" dominant-baseline="middle"
+              font-size="34" font-weight="800" fill="${color}"
+              font-family="-apple-system,BlinkMacSystemFont,sans-serif">${score}</text>
+        <text x="70" y="87" text-anchor="middle" dominant-baseline="middle"
+              font-size="14" fill="#6b7280"
+              font-family="-apple-system,BlinkMacSystemFont,sans-serif">/10</text>
+      </svg>`;
+    // Defer offset so the CSS transition fires after the element is painted
+    setTimeout(() => {
+      const arc = document.getElementById('ats-arc');
+      if (arc) arc.style.strokeDashoffset = target;
+    }, 60);
+  }
+
+  function parseEdits(content) {
+    // Split on **Edit N** markers
+    const blocks = content.split(/\*\*Edit \d+\*\*/).filter(b => b.trim());
+    return blocks.map(block => {
+      const before = (block.match(/- Before:\s*(.+?)(?=\n|$)/) || [])[1] || '';
+      const after  = (block.match(/- After:\s+(.+?)(?=\n|$)/) || [])[1] || '';
+      return { before: before.trim(), after: after.trim() };
+    }).filter(e => e.before || e.after);
+  }
+
+  // ── Auth warning banner ────────────────────────────────────────────────────
+  const authBanner  = document.getElementById('auth-banner');
+  const authPhrase  = document.getElementById('auth-phrase');
+  const authDismiss = document.getElementById('auth-dismiss');
+
+  authDismiss.addEventListener('click', () => {
+    authBanner.style.display = 'none';
+  });
+
+  // ── Rendering ──────────────────────────────────────────────────────────────
+  function renderResults(markdown, authWarning) {
+    // Auth banner
+    if (authWarning) {
+      authPhrase.textContent = `Detected phrase: "${authWarning}"`;
+      authBanner.style.display = 'block';
+    } else {
+      authBanner.style.display = 'none';
+    }
+
+    const sections = parseSections(markdown);
+
+    // Score
+    const { score, explanation } = parseScore(sections['Match Score'] || '');
+    const color = score >= 8 ? '#a3e635' : score >= 5 ? '#f59e0b' : '#ef4444';
+    document.getElementById('score-num').textContent = score;
+    document.getElementById('score-num').style.color = color;
+    document.getElementById('score-explanation').textContent = explanation;
+    const fill = document.getElementById('score-fill');
+    fill.style.width = (score / 10 * 100) + '%';
+    fill.style.background = color;
+
+    // ATS
+    const ats = parseATS(sections['ATS Compatibility Score'] || '');
+    const atsColor = ats.score >= 8 ? '#a3e635' : ats.score >= 5 ? '#f59e0b' : '#ef4444';
+    renderATSDonut(ats.score, atsColor);
+    document.getElementById('ats-explanation').textContent = ats.explanation;
+    const atsChecklist = document.getElementById('ats-checklist');
+    atsChecklist.innerHTML = ats.checklist.length
+      ? ats.checklist.map(item => `<div class="ats-item">${esc(item)}</div>`).join('')
+      : '<p style="color:#6b7280;font-size:.9rem">No checklist items found.</p>';
+
+    // Keywords
+    const keywords = parseKeywords(sections['Top 5 Missing Keywords'] || '');
+    const kwList = document.getElementById('keyword-list');
+    kwList.innerHTML = keywords.length
+      ? keywords.map(kw => `
+          <div class="keyword-item">
+            <span class="kw-pill">${esc(kw.keyword)}</span>
+            <span class="kw-reason">${esc(kw.reason)}</span>
+          </div>`).join('')
+      : '<p style="color:#6b7280;font-size:.9rem">No keywords parsed.</p>';
+
+    // Bullet edits
+    const edits = parseEdits(sections['5 Surgical Bullet Edits'] || '');
+    const editList = document.getElementById('edit-list');
+    editList.innerHTML = edits.length
+      ? edits.map((e, i) => `
+          <div class="edit-block">
+            <div class="edit-num">Edit ${i + 1}</div>
+            <div class="edit-before">
+              <div class="edit-label">Before</div>
+              <div class="edit-text">${esc(e.before)}</div>
+            </div>
+            <div class="edit-arrow">↓</div>
+            <div class="edit-after">
+              <div class="edit-label">After</div>
+              <div class="edit-text">${esc(e.after)}</div>
+            </div>
+          </div>`).join('')
+      : '<p style="color:#6b7280;font-size:.9rem">No edits parsed.</p>';
+
+    // Quick Win
+    document.getElementById('quick-win-text').textContent =
+      sections['Quick Win'] || '—';
+
+    // Show results & scroll
+    results.style.display = 'block';
+    setTimeout(() =>
+      results.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80
+    );
+  }
+
+  function esc(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ── Shared color helper ────────────────────────────────────────────────────
+  function scoreColor(n) {
+    return n >= 8 ? '#a3e635' : n >= 5 ? '#f59e0b' : '#ef4444';
+  }
+
+  // ── Mode toggle ────────────────────────────────────────────────────────────
+  function setMode(mode) {
+    const single = mode === 'single';
+    const batch  = mode === 'batch';
+    const hist   = mode === 'history';
+    document.getElementById('single-mode').style.display    = single ? 'block' : 'none';
+    document.getElementById('batch-mode').style.display     = batch  ? 'block' : 'none';
+    document.getElementById('history-mode').style.display   = hist   ? 'block' : 'none';
+    document.getElementById('results').style.display        = 'none';
+    document.getElementById('batch-results').style.display  = 'none';
+    document.getElementById('btn-single').classList.toggle('active',  single);
+    document.getElementById('btn-batch').classList.toggle('active',   batch);
+    document.getElementById('btn-history').classList.toggle('active', hist);
+    clearError();
+    if (batch && document.getElementById('jd-rows').children.length === 0) addJDRow();
+    if (hist) loadHistory();
+  }
+  document.getElementById('btn-single').addEventListener('click',  () => setMode('single'));
+  document.getElementById('btn-batch').addEventListener('click',   () => setMode('batch'));
+  document.getElementById('btn-history').addEventListener('click', () => setMode('history'));
+
+  // ── JD row management ──────────────────────────────────────────────────────
+  let jdRowSeq = 0;
+
+  function addJDRow() {
+    const container = document.getElementById('jd-rows');
+    if (container.children.length >= 10) return;
+    const id  = ++jdRowSeq;
+    const div = document.createElement('div');
+    div.className = 'jd-row';
+    div.id = `jd-row-${id}`;
+    div.innerHTML = `
+      <div class="jd-row-header">
+        <input class="jd-title-input" type="text"
+               placeholder="Job title / Company (e.g. Senior Engineer @ Google)"
+               data-id="${id}" />
+        <button class="jd-remove-btn" onclick="removeJDRow(${id})" aria-label="Remove">✕</button>
+      </div>
+      <textarea class="jd-desc-input" placeholder="Paste job description…" data-id="${id}"></textarea>`;
+    container.appendChild(div);
+    syncAddBtn();
+  }
+
+  function removeJDRow(id) {
+    const row = document.getElementById(`jd-row-${id}`);
+    if (row) row.remove();
+    syncAddBtn();
+  }
+
+  function syncAddBtn() {
+    const count = document.getElementById('jd-rows').children.length;
+    const btn   = document.getElementById('add-jd-btn');
+    btn.disabled    = count >= 10;
+    btn.textContent = count >= 10 ? '+ Add Job Description (max 10 reached)' : '+ Add Job Description';
+  }
+
+  document.getElementById('add-jd-btn').addEventListener('click', addJDRow);
+
+  // ── Batch submit ───────────────────────────────────────────────────────────
+  let batchResults  = [];
+  let batchSortKey  = null;
+  let batchSortDir  = -1;   // -1 = highest first
+
+  document.getElementById('analyze-batch-btn').addEventListener('click', async () => {
+    clearError();
+    if (!selectedFile) { showError('Please upload a resume PDF.'); return; }
+
+    const rowEls = Array.from(document.getElementById('jd-rows').children);
+    if (!rowEls.length) { showError('Add at least one job description.'); return; }
+
+    const jds = [];
+    for (const row of rowEls) {
+      const title = row.querySelector('.jd-title-input').value.trim();
+      const desc  = row.querySelector('.jd-desc-input').value.trim();
+      if (!title || !desc) {
+        showError('Fill in all job title and description fields before analyzing.');
+        return;
+      }
+      jds.push({ title, description: desc });
+    }
+
+    // Reset UI
+    batchResults = [];
+    batchSortKey = null;
+    batchSortDir = -1;
+    document.getElementById('th-match').textContent = 'Match ↕';
+    document.getElementById('th-ats').textContent   = 'ATS ↕';
+    document.getElementById('batch-results').style.display    = 'block';
+    document.getElementById('batch-progress').style.display   = 'block';
+    document.getElementById('batch-table-wrap').style.display = 'none';
+    document.getElementById('batch-expanded').style.display   = 'none';
+    document.getElementById('analyze-batch-btn').disabled = true;
+    document.getElementById('add-jd-btn').disabled        = true;
+    document.getElementById('batch-results').scrollIntoView({ behavior: 'smooth' });
+
+    // Analyze each JD individually so we can show real progress
+    for (let i = 0; i < jds.length; i++) {
+      document.getElementById('progress-text').textContent =
+        `Analyzing ${i + 1} of ${jds.length} job${jds.length > 1 ? 's' : ''}…`;
+      document.getElementById('progress-fill').style.width =
+        `${(i / jds.length) * 100}%`;
+
+      try {
+        const body = new FormData();
+        body.append('resume', selectedFile, selectedFile.name);
+        body.append('job_description', jds[i].description);
+        const res  = await fetch('/analyze', { method: 'POST', body });
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          batchResults.push({ idx: i, title: jds[i].title,
+            match_score: 0, ats_score: 0, auth_warning: null,
+            full_analysis: '', error: data.error || 'Analysis failed' });
+        } else {
+          const secs = parseSections(data.analysis);
+          batchResults.push({
+            idx: i, title: jds[i].title, error: null,
+            match_score:  extractScoreInt(secs['Match Score'] || ''),
+            ats_score:    extractScoreInt(secs['ATS Compatibility Score'] || ''),
+            auth_warning: data.auth_warning || null,
+            full_analysis: data.analysis,
+          });
+        }
+      } catch {
+        batchResults.push({ idx: i, title: jds[i].title,
+          match_score: 0, ats_score: 0, auth_warning: null,
+          full_analysis: '', error: 'Network error' });
+      }
+    }
+
+    // Done
+    document.getElementById('progress-fill').style.width = '100%';
+    document.getElementById('progress-text').textContent =
+      `Done — analyzed ${jds.length} job${jds.length > 1 ? 's' : ''}`;
+    await new Promise(r => setTimeout(r, 400));
+    document.getElementById('batch-progress').style.display   = 'none';
+    document.getElementById('batch-table-wrap').style.display = 'block';
+    renderBatchTable();
+    document.getElementById('analyze-batch-btn').disabled = false;
+    document.getElementById('add-jd-btn').disabled        = false;
+    syncAddBtn();
+  });
+
+  function extractScoreInt(content) {
+    const m = content.match(/(\d+)\s*\/\s*10/);
+    return m ? parseInt(m[1]) : 0;
+  }
+
+  // ── Batch table ────────────────────────────────────────────────────────────
+  document.getElementById('th-match').addEventListener('click', () =>
+    cycleBatchSort('match_score', 'th-match', 'Match', 'th-ats', 'ATS'));
+  document.getElementById('th-ats').addEventListener('click', () =>
+    cycleBatchSort('ats_score', 'th-ats', 'ATS', 'th-match', 'Match'));
+
+  function cycleBatchSort(key, activeId, activeLabel, otherId, otherLabel) {
+    batchSortDir = batchSortKey === key ? batchSortDir * -1 : -1;
+    batchSortKey = key;
+    document.getElementById(activeId).textContent = `${activeLabel} ${batchSortDir === -1 ? '↓' : '↑'}`;
+    document.getElementById(otherId).textContent  = `${otherLabel} ↕`;
+    renderBatchTable();
+  }
+
+  function renderBatchTable() {
+    const sorted = [...batchResults];
+    if (batchSortKey) sorted.sort((a, b) => (a[batchSortKey] - b[batchSortKey]) * batchSortDir);
+
+    document.getElementById('batch-tbody').innerHTML = sorted.map(r => {
+      const rowCls = r.error ? '' :
+        r.match_score >= 7 ? 'batch-row-green' :
+        r.match_score >= 5 ? 'batch-row-amber' : 'batch-row-red';
+      const mc = scoreColor(r.match_score);
+      const ac = scoreColor(r.ats_score);
+      const cells = r.error
+        ? `<td colspan="4" class="batch-error">${esc(r.error)}</td>`
+        : `<td><span class="score-sm" style="color:${mc}">${r.match_score}/10</span></td>
+           <td><span class="score-sm" style="color:${ac}">${r.ats_score}/10</span></td>
+           <td>${r.auth_warning ? `<span title="${esc(r.auth_warning)}">⚠️</span>` : '—'}</td>
+           <td><button class="view-btn" data-idx="${r.idx}">View ↓</button></td>`;
+      return `<tr class="batch-row ${rowCls}">
+        <td class="batch-title">${esc(r.title)}</td>${cells}</tr>`;
+    }).join('');
+
+    document.getElementById('batch-tbody').querySelectorAll('.view-btn').forEach(btn =>
+      btn.addEventListener('click', () => expandBatchRow(parseInt(btn.dataset.idx))));
+  }
+
+  // ── Expanded analysis ──────────────────────────────────────────────────────
+  function expandBatchRow(idx) {
+    const result = batchResults.find(r => r.idx === idx);
+    if (!result?.full_analysis) return;
+
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll(`.view-btn[data-idx="${idx}"]`).forEach(b => b.classList.add('active'));
+
+    document.getElementById('batch-expanded-title').textContent = result.title;
+    const cards = document.getElementById('batch-expanded-cards');
+    cards.innerHTML = buildAnalysisHTML(result.full_analysis);
+    setTimeout(() =>
+      cards.querySelectorAll('.ats-arc-anim').forEach(arc => {
+        arc.style.strokeDashoffset = arc.dataset.target;
+      }), 60);
+
+    document.getElementById('batch-expanded').style.display = 'block';
+    setTimeout(() =>
+      document.getElementById('batch-expanded').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }
+
+  document.getElementById('close-expanded').addEventListener('click', () => {
+    document.getElementById('batch-expanded').style.display = 'none';
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  });
+
+  // ── Full-analysis HTML builder (batch expanded view) ───────────────────────
+  // ── History ───────────────────────────────────────────────────────────────
+
+  async function loadHistory() {
+    const listEl = document.getElementById('history-list');
+    listEl.innerHTML = '<p style="color:#6b7280;font-size:.9rem;padding:12px 0">Loading…</p>';
+    try {
+      const res  = await fetch('/history');
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        listEl.innerHTML = `<p style="color:#ef4444;font-size:.9rem">${esc(data.error || 'Failed to load history.')}</p>`;
+        return;
+      }
+      renderHistoryChart(data.analyses);
+      renderHistoryList(data.analyses);
+    } catch {
+      listEl.innerHTML = '<p style="color:#ef4444;font-size:.9rem">Network error loading history.</p>';
+    }
+  }
+
+  function renderHistoryChart(analyses) {
+    const el  = document.getElementById('history-chart');
+    const pts = analyses.slice(0, 20).reverse(); // oldest → newest, left → right
+
+    if (pts.length < 2) {
+      el.innerHTML = `<p style="color:#6b7280;font-size:.85rem;text-align:center;padding:24px 0">
+        Run more analyses to see your score trend.</p>`;
+      return;
+    }
+
+    const W=680, H=120, pL=30, pR=16, pT=14, pB=32;
+    const cW = W-pL-pR, cH = H-pT-pB;
+    const n  = pts.length;
+    const px = i => pL + (n > 1 ? i*(cW/(n-1)) : cW/2);
+    const py = s => pT + cH - (s/10)*cH;
+
+    // gridlines + y-labels
+    const grids = [0, 5, 10].map(v => {
+      const y = py(v).toFixed(1);
+      return `<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}"
+                    stroke="#1e1e1e" stroke-width="1"/>
+              <text x="${pL-5}" y="${y}" text-anchor="end" dominant-baseline="middle"
+                    font-size="9" fill="#6b7280"
+                    font-family="-apple-system,sans-serif">${v}</text>`;
+    }).join('');
+
+    // polyline
+    const polyPts = pts.map((a,i) =>
+      `${px(i).toFixed(1)},${py(a.match_score).toFixed(1)}`).join(' ');
+
+    // dots + x-axis date labels (show up to 7 evenly-spaced)
+    const step  = Math.max(1, Math.ceil(n / 7));
+    const items = pts.map((a, i) => {
+      const x = px(i).toFixed(1), y = py(a.match_score).toFixed(1);
+      const showLabel = i === 0 || i === n-1 || i % step === 0;
+      const lbl = showLabel
+        ? new Date(a.created_at.replace(' ','T')+'Z')
+            .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        : null;
+      return `<circle cx="${x}" cy="${y}" r="4" fill="${scoreColor(a.match_score)}"
+                      stroke="#0a0a0a" stroke-width="2">
+                <title>${a.match_score}/10</title>
+              </circle>
+              ${lbl ? `<text x="${x}" y="${H-4}" text-anchor="middle" font-size="9"
+                             fill="#6b7280" font-family="-apple-system,sans-serif">${lbl}</text>` : ''}`;
+    }).join('');
+
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible">
+        ${grids}
+        <polyline points="${polyPts}" fill="none" stroke="#a3e635" stroke-width="2"
+                  stroke-linejoin="round" stroke-linecap="round"/>
+        ${items}
+      </svg>`;
+  }
+
+  function renderHistoryList(analyses) {
+    const el = document.getElementById('history-list');
+    if (!analyses.length) {
+      el.innerHTML = `<p style="color:#6b7280;font-size:.9rem;text-align:center;padding:20px 0">
+        No analyses yet — run your first one above.</p>`;
+      return;
+    }
+    el.innerHTML = analyses.map(a => {
+      const mc  = scoreColor(a.match_score);
+      const ac  = scoreColor(a.ats_score);
+      const ttl = a.job_title.length > 50 ? a.job_title.slice(0, 50) + '…' : a.job_title;
+      return `
+        <div class="history-entry">
+          <div class="history-info">
+            <div class="history-date">${esc(formatHistoryDate(a.created_at))}</div>
+            <div class="history-title">${esc(ttl)}</div>
+            <div class="history-file">${esc(a.resume_filename)}</div>
+          </div>
+          <div class="history-badges">
+            <span class="history-score" style="color:${mc}">M ${a.match_score}/10</span>
+            <span class="history-score" style="color:${ac}">A ${a.ats_score}/10</span>
+            ${a.auth_warning ? `<span title="${esc(a.auth_warning)}">⚠️</span>` : ''}
+          </div>
+          <button class="history-delete-btn" data-id="${a.id}" title="Delete entry">🗑</button>
+        </div>`;
+    }).join('');
+
+    el.querySelectorAll('.history-delete-btn').forEach(btn =>
+      btn.addEventListener('click', async () => {
+        try {
+          await fetch(`/history/${btn.dataset.id}`, { method: 'DELETE' });
+          loadHistory();
+        } catch { /* network error — silently ignore */ }
+      })
+    );
+  }
+
+  function formatHistoryDate(ts) {
+    // SQLite stores CURRENT_TIMESTAMP as UTC "YYYY-MM-DD HH:MM:SS"
+    const d = new Date(ts.replace(' ', 'T') + 'Z');
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      + ' · '
+      + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  // ── Full analysis HTML builder (batch expanded view) ───────────────────────
+
+  function buildAnalysisHTML(markdown) {
+    const secs = parseSections(markdown);
+
+    const { score: ms, explanation: me } = parseScore(secs['Match Score'] || '');
+    const mc  = scoreColor(ms);
+
+    const { score: as_, explanation: ae, checklist: ac } = parseATS(secs['ATS Compatibility Score'] || '');
+    const asc = scoreColor(as_);
+    const r   = 54, circ = +(2 * Math.PI * r).toFixed(2);
+    const atsOff = +(circ * (1 - as_ / 10)).toFixed(2);
+
+    const kws  = parseKeywords(secs['Top 5 Missing Keywords'] || '');
+    const edits = parseEdits(secs['5 Surgical Bullet Edits'] || '');
+    const qw   = secs['Quick Win'] || '—';
+
+    return `
+      <div class="card">
+        <div class="card-title">Match Score</div>
+        <div class="score-row">
+          <div class="score-badge">
+            <span class="score-num" style="color:${mc}">${ms}</span>
+            <span class="score-denom">/10</span>
+          </div>
+          <p class="score-explanation">${esc(me)}</p>
+        </div>
+        <div class="score-track">
+          <div class="score-fill" style="width:${ms * 10}%;background:${mc}"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ATS Compatibility</div>
+        <div class="ats-donut-wrap">
+          <div>
+            <svg width="140" height="140" viewBox="0 0 140 140">
+              <circle cx="70" cy="70" r="${r}" fill="none" stroke="#1e1e1e" stroke-width="12"/>
+              <circle class="ats-arc-anim" cx="70" cy="70" r="${r}" fill="none"
+                      stroke="${asc}" stroke-width="12" stroke-linecap="round"
+                      stroke-dasharray="${circ}" stroke-dashoffset="${circ}"
+                      data-target="${atsOff}" transform="rotate(-90 70 70)"
+                      style="transition:stroke-dashoffset .8s ease"/>
+              <text x="70" y="63" text-anchor="middle" dominant-baseline="middle"
+                    font-size="34" font-weight="800" fill="${asc}"
+                    font-family="-apple-system,sans-serif">${as_}</text>
+              <text x="70" y="87" text-anchor="middle" dominant-baseline="middle"
+                    font-size="14" fill="#6b7280"
+                    font-family="-apple-system,sans-serif">/10</text>
+            </svg>
+          </div>
+          <div class="ats-explanation">${esc(ae)}</div>
+        </div>
+        <div class="ats-checklist">${
+          ac.length
+            ? ac.map(item => `<div class="ats-item">${esc(item)}</div>`).join('')
+            : '<p style="color:#6b7280;font-size:.9rem">No checklist items found.</p>'
+        }</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Top 5 Missing Keywords</div>
+        <div class="keyword-list">${
+          kws.length
+            ? kws.map(kw =>
+                `<div class="keyword-item">
+                  <span class="kw-pill">${esc(kw.keyword)}</span>
+                  <span class="kw-reason">${esc(kw.reason)}</span>
+                </div>`).join('')
+            : '<p style="color:#6b7280;font-size:.9rem">No keywords parsed.</p>'
+        }</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">5 Surgical Bullet Edits</div>
+        <div>${
+          edits.length
+            ? edits.map((e, i) =>
+                `<div class="edit-block">
+                  <div class="edit-num">Edit ${i + 1}</div>
+                  <div class="edit-before">
+                    <div class="edit-label">Before</div>
+                    <div class="edit-text">${esc(e.before)}</div>
+                  </div>
+                  <div class="edit-arrow">↓</div>
+                  <div class="edit-after">
+                    <div class="edit-label">After</div>
+                    <div class="edit-text">${esc(e.after)}</div>
+                  </div>
+                </div>`).join('')
+            : '<p style="color:#6b7280;font-size:.9rem">No edits parsed.</p>'
+        }</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Quick Win</div>
+        <div class="quick-win-box">
+          <span class="quick-win-icon">💡</span>
+          <p class="quick-win-text">${esc(qw)}</p>
+        </div>
+      </div>`;
+  }
+</script>
+</body>
+</html>
